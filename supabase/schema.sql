@@ -340,6 +340,7 @@ create table if not exists public.media (
 );
 
 create index if not exists idx_media_folder on public.media(folder, created_at desc);
+create index if not exists idx_media_uploaded_by on public.media(uploaded_by);
 
 drop trigger if exists set_media_updated_at on public.media;
 create trigger set_media_updated_at
@@ -376,6 +377,7 @@ create table if not exists public.site_snapshots (
 );
 
 create index if not exists idx_site_snapshots_active on public.site_snapshots(is_active, version_number desc);
+create index if not exists idx_site_snapshots_published_by on public.site_snapshots(published_by);
 
 -- -----------------------------------------------------------------------------
 -- 13. ACTIVITY LOGS (Recent edits in admin dashboard)
@@ -392,13 +394,14 @@ create table if not exists public.activity_logs (
 );
 
 create index if not exists idx_activity_logs_created on public.activity_logs(created_at desc);
+create index if not exists idx_activity_logs_actor on public.activity_logs(actor_id);
 
 -- =============================================================================
 -- ROW LEVEL SECURITY (RLS)
 -- Strictly locked down:
 --   - Public visitors can ONLY read the active published snapshot
 --     and submit validated contact_messages.
---   - ONLY authenticated admins (public.is_admin()) can read/write CMS data.
+--   - ONLY authenticated admins (private.is_admin()) can read/write CMS data.
 -- =============================================================================
 
 alter table public.profiles enable row level security;
@@ -453,17 +456,35 @@ create policy "profiles_update_own_non_admin_fields" on public.profiles
     and is_admin = (select p.is_admin from public.profiles p where p.id = (select auth.uid()))
   );
 
--- SITE SNAPSHOTS: public can ONLY read the currently active published snapshot.
+-- SITE SNAPSHOTS: public reads active snapshot; admins read/write all (single SELECT policy per role).
 drop policy if exists "snapshots_public_read_active" on public.site_snapshots;
-create policy "snapshots_public_read_active" on public.site_snapshots
-  for select to anon, authenticated
+drop policy if exists "snapshots_admin_all" on public.site_snapshots;
+drop policy if exists "snapshots_anon_read_active" on public.site_snapshots;
+drop policy if exists "snapshots_authenticated_read" on public.site_snapshots;
+drop policy if exists "snapshots_admin_insert" on public.site_snapshots;
+drop policy if exists "snapshots_admin_update" on public.site_snapshots;
+drop policy if exists "snapshots_admin_delete" on public.site_snapshots;
+
+create policy "snapshots_anon_read_active" on public.site_snapshots
+  for select to anon
   using (is_active = true);
 
-drop policy if exists "snapshots_admin_all" on public.site_snapshots;
-create policy "snapshots_admin_all" on public.site_snapshots
-  for all to authenticated
+create policy "snapshots_authenticated_read" on public.site_snapshots
+  for select to authenticated
+  using (is_active = true or (select private.is_admin()));
+
+create policy "snapshots_admin_insert" on public.site_snapshots
+  for insert to authenticated
+  with check ((select private.is_admin()));
+
+create policy "snapshots_admin_update" on public.site_snapshots
+  for update to authenticated
   using ((select private.is_admin()))
   with check ((select private.is_admin()));
+
+create policy "snapshots_admin_delete" on public.site_snapshots
+  for delete to authenticated
+  using ((select private.is_admin()));
 
 -- CONTACT MESSAGES: anyone can submit (insert); ONLY admin can read/update/delete.
 drop policy if exists "contact_messages_public_insert" on public.contact_messages;
