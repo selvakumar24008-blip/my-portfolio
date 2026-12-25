@@ -1,5 +1,5 @@
 export type ThemeMode = "dark" | "light";
-export type FontFamily = "inter" | "space_grotesk" | "sora";
+export type FontFamily = "syne" | "space_grotesk" | "sora" | "inter";
 export type PublishStatus = "draft" | "published";
 export type ExperienceType = "experience" | "education" | "certification" | "achievement";
 export type MessageStatus = "unread" | "read" | "archived";

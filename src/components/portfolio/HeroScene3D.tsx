@@ -82,7 +82,7 @@ class SceneErrorBoundary extends React.Component<
   }
 }
 
-export function HeroScene3D({ accentColor = "#7C5CFF" }: { accentColor?: string }) {
+export function HeroScene3D({ accentColor = "#39FF14" }: { accentColor?: string }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {

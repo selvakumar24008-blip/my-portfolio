@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -16,15 +16,17 @@ import {
   MapPin,
   Menu,
   MessageCircle,
+  Moon,
   Phone,
   Sparkles,
   Star,
+  Sun,
   Wrench,
   X,
 } from "lucide-react";
-import type { ExperienceType, Project, Section, SiteSnapshotPayload } from "@/lib/types";
+import type { ExperienceType, Project, Section, SiteSnapshotPayload, ThemeMode } from "@/lib/types";
 import { DynamicIcon } from "@/lib/icons";
-import { cn, hexToRgb, safeHref } from "@/lib/utils";
+import { cn, hexToRgb, isLightColor, safeHref } from "@/lib/utils";
 import { ProjectModal } from "./ProjectModal";
 import { ContactForm } from "./ContactForm";
 
@@ -49,25 +51,25 @@ function SectionHeader({ section }: { section: Section }) {
       initial="hidden"
       whileInView="visible"
       viewport={{ once: true, amount: 0.25 }}
-      className="mb-12 max-w-2xl"
+      className="mb-14 max-w-3xl"
     >
       {section.eyebrow && (
         <span
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.2em]"
-          style={{ color: "var(--accent)" }}
+          className="font-mono-label inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em]"
+          style={{ color: "var(--accent-text)" }}
         >
           <span
-            className="h-1.5 w-1.5 rounded-full"
+            className="h-2 w-2 rounded-full"
             style={{ backgroundColor: "var(--accent)" }}
           />
           {section.eyebrow}
         </span>
       )}
-      <h2 className="mt-4 text-3xl font-bold tracking-tight md:text-5xl">
+      <h2 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl md:text-6xl">
         {section.title}
       </h2>
       {section.subtitle && (
-        <p className="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
+        <p className="mt-4 text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
           {section.subtitle}
         </p>
       )}
@@ -102,13 +104,43 @@ export function PortfolioRenderer({
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [experienceFilter, setExperienceFilter] = useState<"all" | ExperienceType>("all");
+  const [themeMode, setThemeMode] = useState<ThemeMode>(settings.theme_mode || "dark");
 
-  const accentRgb = hexToRgb(settings.accent_color || "#7C5CFF");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("portfolio-theme");
+      if (saved === "dark" || saved === "light") {
+        setThemeMode(saved);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  function toggleTheme() {
+    setThemeMode((prev) => {
+      const next: ThemeMode = prev === "dark" ? "light" : "dark";
+      try {
+        window.localStorage.setItem("portfolio-theme", next);
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }
+
+  const accentHex = settings.accent_color || "#39FF14";
+  const accentRgb = hexToRgb(accentHex);
+  const accentFg = isLightColor(accentHex) ? "#040804" : "#FFFFFF";
+  const accentText =
+    themeMode === "light" && isLightColor(accentHex) ? "#118A08" : accentHex;
 
   const styleVars = {
-    "--accent": settings.accent_color || "#7C5CFF",
+    "--accent": accentHex,
     "--accent-rgb": accentRgb,
-    "--accent-secondary": settings.secondary_accent || "#00D4FF",
+    "--accent-fg": accentFg,
+    "--accent-text": accentText,
+    "--accent-secondary": settings.secondary_accent || "#00E676",
   } as React.CSSProperties;
 
   const enabledSections = useMemo(
@@ -136,13 +168,13 @@ export function PortfolioRenderer({
     return experiences.filter((e) => e.entry_type === experienceFilter);
   }, [experiences, experienceFilter]);
 
-  const fontClass = `font-portfolio-${settings.font_family || "space_grotesk"}`;
+  const fontClass = `font-portfolio-${settings.font_family || "syne"}`;
 
   // Maintenance screen for public visitors when enabled in CMS
   if (settings.maintenance_mode && !isPreview) {
     return (
       <div
-        data-theme={settings.theme_mode}
+        data-theme={themeMode}
         style={styleVars}
         className={cn(
           fontClass,
@@ -151,7 +183,7 @@ export function PortfolioRenderer({
       >
         <div
           className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]"
-          style={{ color: "var(--accent)" }}
+          style={{ color: "var(--accent-text)" }}
         >
           <Wrench className="h-7 w-7" />
         </div>
@@ -186,7 +218,7 @@ export function PortfolioRenderer({
 
   return (
     <div
-      data-theme={settings.theme_mode || "dark"}
+      data-theme={themeMode}
       style={styleVars}
       className={cn(
         fontClass,
@@ -252,15 +284,15 @@ export function PortfolioRenderer({
               />
             ) : (
               <div
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-xs font-bold text-white shadow-lg"
-                style={{ backgroundColor: "var(--accent)" }}
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-sm font-extrabold shadow-lg"
+                style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
               >
                 {getInitials(settings.brand_name) || "SB"}
               </div>
             )}
             <div className="leading-tight">
-              <div className="text-sm font-bold tracking-tight">{settings.brand_name}</div>
-              <div className="hidden text-[11px] text-[var(--text-secondary)] sm:block">
+              <div className="text-base font-bold tracking-tight">{settings.brand_name}</div>
+              <div className="hidden text-xs text-[var(--text-secondary)] sm:block">
                 {settings.brand_tagline}
               </div>
             </div>
@@ -271,32 +303,61 @@ export function PortfolioRenderer({
               <a
                 key={`${item.label}-${item.href}`}
                 href={safeHref(item.href)}
-                className="text-sm text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                className="text-sm font-medium text-[var(--text-secondary)] transition hover:text-[var(--accent-text)]"
               >
                 {item.label}
               </a>
             ))}
           </nav>
 
-          <div className="hidden items-center gap-3 md:flex">
+          <div className="hidden items-center gap-2.5 md:flex">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]"
+              aria-label={themeMode === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              title={themeMode === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {themeMode === "dark" ? (
+                <>
+                  <Sun className="h-4 w-4 text-[var(--accent-text)]" />
+                  Light
+                </>
+              ) : (
+                <>
+                  <Moon className="h-4 w-4 text-[var(--accent-text)]" />
+                  Dark
+                </>
+              )}
+            </button>
             <a
               href={safeHref(hero.secondary_cta_href || "#contact")}
-              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90"
-              style={{ backgroundColor: "var(--accent)" }}
+              className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold transition hover:scale-[1.02]"
+              style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
             >
               Let&apos;s Talk
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUpRight className="h-4 w-4" />
             </a>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] md:hidden"
-            aria-label="Toggle navigation menu"
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--accent-text)]"
+              aria-label={themeMode === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            >
+              {themeMode === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)]"
+              aria-label="Toggle navigation menu"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile drawer */}
@@ -345,39 +406,39 @@ export function PortfolioRenderer({
                       </div>
                     )}
 
-                    <p className="text-sm font-medium uppercase tracking-[0.22em] text-[var(--text-secondary)]">
+                    <p className="font-mono-label text-sm font-semibold uppercase tracking-[0.22em] text-[var(--text-secondary)] sm:text-base">
                       {hero.greeting}
                     </p>
-                    <h1 className="mt-2 text-4xl font-bold leading-[1.06] tracking-tight sm:text-6xl lg:text-7xl">
+                    <h1 className="mt-3 text-5xl font-extrabold leading-[1.03] tracking-tight sm:text-7xl lg:text-[5.25rem]">
                       {hero.name}
                     </h1>
                     <p
-                      className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl lg:text-3xl"
-                      style={{ color: "var(--accent)" }}
+                      className="radio-text-glow mt-4 text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl"
+                      style={{ color: "var(--accent-text)" }}
                     >
                       {hero.title}
                     </p>
-                    <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
+                    <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[var(--text-secondary)] sm:text-xl">
                       {hero.subtitle}
                     </p>
                     {hero.description && (
-                      <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]/85">
+                      <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--text-secondary)]/90">
                         {hero.description}
                       </p>
                     )}
 
-                    <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                    <div className="mt-9 flex flex-wrap items-center gap-4">
                       <a
                         href={safeHref(hero.primary_cta_href)}
-                        className="accent-glow inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold text-white transition hover:scale-[1.02]"
-                        style={{ backgroundColor: "var(--accent)" }}
+                        className="accent-glow inline-flex items-center gap-2 rounded-full px-7 py-4 text-base font-bold transition hover:scale-[1.03]"
+                        style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                       >
                         {hero.primary_cta_label || "View My Work"}
-                        <ArrowRight className="h-4 w-4" />
+                        <ArrowRight className="h-5 w-5" />
                       </a>
                       <a
                         href={safeHref(hero.secondary_cta_href)}
-                        className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/70 px-6 py-3.5 text-sm font-semibold text-[var(--text-primary)] backdrop-blur transition hover:border-[var(--accent)]"
+                        className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/75 px-7 py-4 text-base font-semibold text-[var(--text-primary)] backdrop-blur transition hover:border-[var(--accent)]"
                       >
                         {hero.secondary_cta_label || "Contact Me"}
                       </a>
@@ -437,8 +498,8 @@ export function PortfolioRenderer({
                       ) : !hero.show_3d ? (
                         <div className="relative z-10 flex h-full w-full items-center justify-center rounded-[2rem] border border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
                           <div
-                            className="flex h-32 w-32 items-center justify-center rounded-3xl text-4xl font-bold text-white"
-                            style={{ backgroundColor: "var(--accent)" }}
+                            className="flex h-32 w-32 items-center justify-center rounded-3xl text-4xl font-extrabold"
+                            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                           >
                             {getInitials(hero.name)}
                           </div>
@@ -449,16 +510,16 @@ export function PortfolioRenderer({
                       <div className="glass-panel absolute bottom-4 right-2 z-20 rounded-2xl px-4 py-3 shadow-xl">
                         <div className="flex items-center gap-2.5">
                           <div
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-white"
-                            style={{ backgroundColor: "var(--accent)" }}
+                            className="flex h-9 w-9 items-center justify-center rounded-lg"
+                            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                           >
                             <Sparkles className="h-4 w-4" />
                           </div>
                           <div>
-                            <div className="text-xs font-semibold">
+                            <div className="text-sm font-bold">
                               {projects.length}+ Works
                             </div>
-                            <div className="text-[11px] text-[var(--text-secondary)]">
+                            <div className="text-xs text-[var(--text-secondary)]">
                               Code · Design · Motion
                             </div>
                           </div>
@@ -501,8 +562,8 @@ export function PortfolioRenderer({
                       ) : (
                         <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-gradient-to-br from-[var(--bg-secondary)] via-[var(--bg-elevated)] to-[var(--bg-primary)] p-8 text-center">
                           <div
-                            className="flex h-24 w-24 items-center justify-center rounded-3xl text-3xl font-bold text-white shadow-xl"
-                            style={{ backgroundColor: "var(--accent)" }}
+                            className="flex h-24 w-24 items-center justify-center rounded-3xl text-3xl font-extrabold shadow-xl"
+                            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                           >
                             {getInitials(settings.brand_name)}
                           </div>
@@ -543,7 +604,7 @@ export function PortfolioRenderer({
                       <div className="flex items-start gap-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-4">
                         <GraduationCap
                           className="mt-0.5 h-5 w-5 shrink-0"
-                          style={{ color: "var(--accent)" }}
+                          style={{ color: "var(--accent-text)" }}
                         />
                         <div>
                           <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -565,7 +626,7 @@ export function PortfolioRenderer({
                           >
                             <div
                               className="text-2xl font-bold tracking-tight md:text-3xl"
-                              style={{ color: "var(--accent)" }}
+                              style={{ color: "var(--accent-text)" }}
                             >
                               {h.value}
                             </div>
@@ -601,8 +662,8 @@ export function PortfolioRenderer({
                           href={safeHref(settings.cv_url)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white transition hover:opacity-90"
-                          style={{ backgroundColor: "var(--accent)" }}
+                          className="accent-glow inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold transition hover:opacity-90"
+                          style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                         >
                           <Download className="h-4 w-4" />
                           {about.cv_label || "Download CV"}
@@ -647,7 +708,7 @@ export function PortfolioRenderer({
                         <div className="flex items-start justify-between gap-2">
                           <div
                             className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] transition group-hover:scale-105"
-                            style={{ color: "var(--accent)" }}
+                            style={{ color: "var(--accent-text)" }}
                           >
                             <DynamicIcon name={skill.icon} className="h-5 w-5" />
                           </div>
@@ -710,12 +771,16 @@ export function PortfolioRenderer({
                         key={cat}
                         onClick={() => setSelectedCategory(cat)}
                         className={cn(
-                          "rounded-full border px-4 py-2 text-xs font-medium transition",
+                          "rounded-full border px-4 py-2 text-sm font-semibold transition",
                           active
-                            ? "border-transparent text-white shadow-lg"
+                            ? "border-transparent shadow-lg"
                             : "border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
                         )}
-                        style={active ? { backgroundColor: "var(--accent)" } : undefined}
+                        style={
+                          active
+                            ? { backgroundColor: "var(--accent)", color: "var(--accent-fg)" }
+                            : undefined
+                        }
                       >
                         {cat}
                       </button>
@@ -762,8 +827,8 @@ export function PortfolioRenderer({
                             </span>
                             {project.is_featured && (
                               <span
-                                className="rounded-full px-2.5 py-1 text-[10px] font-semibold text-white"
-                                style={{ backgroundColor: "var(--accent)" }}
+                                className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+                                style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                               >
                                 Featured
                               </span>
@@ -851,7 +916,7 @@ export function PortfolioRenderer({
                         <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-secondary)] via-black/20 to-transparent" />
                         <div
                           className="absolute bottom-3 left-4 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/90 backdrop-blur"
-                          style={{ color: "var(--accent)" }}
+                          style={{ color: "var(--accent-text)" }}
                         >
                           <DynamicIcon name={service.icon} className="h-5 w-5" />
                         </div>
@@ -879,7 +944,7 @@ export function PortfolioRenderer({
                                 >
                                   <Check
                                     className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                                    style={{ color: "var(--accent)" }}
+                                    style={{ color: "var(--accent-text)" }}
                                   />
                                   <span>{feat}</span>
                                 </li>
@@ -929,12 +994,16 @@ export function PortfolioRenderer({
                         key={tab.value}
                         onClick={() => setExperienceFilter(tab.value)}
                         className={cn(
-                          "rounded-full border px-4 py-2 text-xs font-medium transition",
+                          "rounded-full border px-4 py-2 text-sm font-semibold transition",
                           active
-                            ? "border-transparent text-white"
+                            ? "border-transparent"
                             : "border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[var(--accent)]"
                         )}
-                        style={active ? { backgroundColor: "var(--accent)" } : undefined}
+                        style={
+                          active
+                            ? { backgroundColor: "var(--accent)", color: "var(--accent-fg)" }
+                            : undefined
+                        }
                       >
                         {tab.label}
                       </button>
@@ -958,10 +1027,10 @@ export function PortfolioRenderer({
                       />
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
-                          className="rounded-full px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider"
+                          className="rounded-full px-3 py-0.5 text-xs font-bold uppercase tracking-wider"
                           style={{
                             backgroundColor: "rgba(var(--accent-rgb), 0.16)",
-                            color: "var(--accent)",
+                            color: "var(--accent-text)",
                           }}
                         >
                           {entry.entry_type}
@@ -1000,7 +1069,7 @@ export function PortfolioRenderer({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="mt-4 inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                          style={{ color: "var(--accent)" }}
+                          style={{ color: "var(--accent-text)" }}
                         >
                           View Credential <ExternalLinkIcon />
                         </a>
@@ -1064,8 +1133,8 @@ export function PortfolioRenderer({
                           />
                         ) : (
                           <div
-                            className="flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold text-white"
-                            style={{ backgroundColor: "var(--accent)" }}
+                            className="flex h-11 w-11 items-center justify-center rounded-full text-xs font-extrabold"
+                            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                           >
                             {getInitials(t.client_name)}
                           </div>
@@ -1109,7 +1178,7 @@ export function PortfolioRenderer({
                         >
                           <div
                             className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-primary)]"
-                            style={{ color: "var(--accent)" }}
+                            style={{ color: "var(--accent-text)" }}
                           >
                             <Mail className="h-4 w-4" />
                           </div>
@@ -1128,7 +1197,7 @@ export function PortfolioRenderer({
                         >
                           <div
                             className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-primary)]"
-                            style={{ color: "var(--accent)" }}
+                            style={{ color: "var(--accent-text)" }}
                           >
                             <Phone className="h-4 w-4" />
                           </div>
@@ -1162,7 +1231,7 @@ export function PortfolioRenderer({
                         <div className="flex items-center gap-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-4">
                           <div
                             className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-primary)]"
-                            style={{ color: "var(--accent)" }}
+                            style={{ color: "var(--accent-text)" }}
                           >
                             <MapPin className="h-4 w-4" />
                           </div>
@@ -1225,7 +1294,7 @@ export function PortfolioRenderer({
                   {section.eyebrow && (
                     <span
                       className="text-xs font-semibold uppercase tracking-[0.2em]"
-                      style={{ color: "var(--accent)" }}
+                      style={{ color: "var(--accent-text)" }}
                     >
                       {section.eyebrow}
                     </span>
@@ -1256,8 +1325,8 @@ export function PortfolioRenderer({
                   {content.cta_label && (
                     <a
                       href={safeHref(content.cta_href || "#contact")}
-                      className="mt-8 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
-                      style={{ backgroundColor: "var(--accent)" }}
+                      className="mt-8 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold"
+                      style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                     >
                       {content.cta_label}
                       <ArrowRight className="h-4 w-4" />
@@ -1281,8 +1350,8 @@ export function PortfolioRenderer({
                     {content.cta_label && (
                       <a
                         href={safeHref(content.cta_href || "#contact")}
-                        className="mt-7 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
-                        style={{ backgroundColor: "var(--accent)" }}
+                        className="mt-7 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold"
+                        style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                       >
                         {content.cta_label}
                         <ArrowRight className="h-4 w-4" />
@@ -1318,8 +1387,8 @@ export function PortfolioRenderer({
             <div>
               <div className="flex items-center gap-3">
                 <div
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold text-white"
-                  style={{ backgroundColor: "var(--accent)" }}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-xs font-extrabold"
+                  style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                 >
                   {getInitials(settings.brand_name)}
                 </div>

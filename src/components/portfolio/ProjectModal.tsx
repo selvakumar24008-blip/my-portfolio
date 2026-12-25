@@ -103,8 +103,8 @@ export function ProjectModal({
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span
-                  className="rounded-full px-3 py-1 text-xs font-medium tracking-wide text-white"
-                  style={{ backgroundColor: "rgba(var(--accent-rgb), 0.22)", color: "var(--accent)" }}
+                  className="rounded-full px-3 py-1 text-xs font-semibold tracking-wide"
+                  style={{ backgroundColor: "rgba(var(--accent-rgb), 0.16)", color: "var(--accent-text)" }}
                 >
                   {project.category}
                 </span>
@@ -264,8 +264,8 @@ export function ProjectModal({
                         href={safeHref(project.project_url)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
-                        style={{ backgroundColor: "var(--accent)" }}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition hover:opacity-90"
+                        style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                       >
                         Visit Live Project
                         <ExternalLink className="h-4 w-4" />

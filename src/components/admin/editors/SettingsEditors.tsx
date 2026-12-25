@@ -556,9 +556,10 @@ export function WebsiteSettingsEditor({
             <div>
               <label className="mb-1 block text-xs text-[#A0A0A0]">Font Family</label>
               <select value={form.font_family} onChange={(e) => setForm({ ...form, font_family: e.target.value as FontFamily })} className="w-full rounded-xl border border-[#292929] bg-[#080808] px-3 py-2 text-xs">
+                <option value="syne">Syne Display + Space Grotesk</option>
                 <option value="space_grotesk">Space Grotesk</option>
-                <option value="inter">Inter</option>
                 <option value="sora">Sora</option>
+                <option value="inter">Inter</option>
               </select>
             </div>
             <div>

@@ -48,7 +48,7 @@ export const siteSettingsPatchSchema = z.object({
     .trim()
     .regex(/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/, "Invalid hex color")
     .optional(),
-  font_family: z.enum(["inter", "space_grotesk", "sora"]).optional(),
+  font_family: z.enum(["syne", "inter", "space_grotesk", "sora"]).optional(),
   hero_data: z.record(z.unknown()).optional(),
   about_data: z.record(z.unknown()).optional(),
   contact_data: z.record(z.unknown()).optional(),

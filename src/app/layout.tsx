@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk, Sora } from "next/font/google";
+import { Inter, Space_Grotesk, Sora, Syne, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { getPublishedPortfolio } from "@/lib/data";
 import "./globals.css";
@@ -19,6 +19,18 @@ const spaceGrotesk = Space_Grotesk({
 const sora = Sora({
   subsets: ["latin"],
   variable: "--font-sora",
+  display: "swap",
+});
+
+const syne = Syne({
+  subsets: ["latin"],
+  variable: "--font-syne",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
   display: "swap",
 });
 
@@ -49,10 +61,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${spaceGrotesk.variable} ${sora.variable}`}
+      className={`${inter.variable} ${spaceGrotesk.variable} ${sora.variable} ${syne.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="font-portfolio-inter bg-[#080808] text-white antialiased">
+      <body className="font-portfolio-space_grotesk bg-[#050505] text-[16px] text-white antialiased">
         {children}
         <Toaster
           position="bottom-right"
@@ -60,8 +72,8 @@ export default function RootLayout({
           richColors
           toastOptions={{
             style: {
-              background: "#141418",
-              border: "1px solid #292929",
+              background: "#0D110D",
+              border: "1px solid #1F2A1F",
               color: "#fff",
             },
           }}

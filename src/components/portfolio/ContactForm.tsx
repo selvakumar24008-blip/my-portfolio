@@ -179,8 +179,8 @@ export function ContactForm({
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60 sm:w-auto"
-            style={{ backgroundColor: "var(--accent)" }}
+            className="accent-glow inline-flex w-full items-center justify-center gap-2 rounded-xl px-7 py-4 text-sm font-bold transition hover:scale-[1.01] disabled:opacity-60 sm:w-auto"
+            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
           >
             {loading ? (
               <>

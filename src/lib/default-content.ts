@@ -16,9 +16,9 @@ export const DEFAULT_PORTFOLIO_CONTENT: SiteSnapshotPayload = {
     cv_url: null,
     cv_file_name: null,
     theme_mode: "dark",
-    accent_color: "#7C5CFF",
-    secondary_accent: "#00D4FF",
-    font_family: "space_grotesk",
+    accent_color: "#39FF14",
+    secondary_accent: "#00E676",
+    font_family: "syne",
     hero_data: {
       badge: "Available for Select Freelance Projects",
       greeting: "Hello, I'm",

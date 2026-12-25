@@ -25,9 +25,9 @@ insert into public.site_settings (
   'Selvakumar B',
   'Full-Stack Developer & Creative Visual Designer',
   'dark',
-  '#7C5CFF',
-  '#00D4FF',
-  'space_grotesk',
+  '#39FF14',
+  '#00E676',
+  'syne',
   '{
     "badge": "Available for Select Freelance Projects",
     "greeting": "Hello, I''m",
