@@ -8,18 +8,31 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
+function getSafeNextPath(raw: string | null): string {
+  if (!raw) return "/admin";
+  if (raw.startsWith("/admin") && !raw.startsWith("//")) return raw;
+  return "/admin";
+}
+
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const configured = isSupabaseConfigured();
   const setupParam = searchParams.get("setup") === "required";
-  const nextPath = searchParams.get("next") || "/admin";
+  const errorParam = searchParams.get("error");
+  const nextPath = getSafeNextPath(searchParams.get("next"));
 
   const [mode, setMode] = useState<"login" | "reset">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    errorParam === "invalid_link"
+      ? "That verification or reset link is invalid or has expired. Please request a new one."
+      : errorParam === "auth_callback_failed"
+      ? "Could not complete authentication. Please sign in again."
+      : null
+  );
   const [resetSent, setResetSent] = useState(false);
 
   async function handleLogin(e: React.FormEvent) {
@@ -52,7 +65,7 @@ function LoginFormInner() {
     setLoading(true);
     try {
       const supabase = createClient();
-      const redirectTo = `${window.location.origin}/admin/reset-password`;
+      const redirectTo = `${window.location.origin}/auth/callback?next=/admin/reset-password`;
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         email.trim(),
         { redirectTo }

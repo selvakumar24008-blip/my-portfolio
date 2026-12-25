@@ -7,6 +7,13 @@
 create extension if not exists "pgcrypto";
 
 -- -----------------------------------------------------------------------------
+-- 0. NON-EXPOSED PRIVATE SCHEMA (keeps SECURITY DEFINER helpers off Data API)
+-- -----------------------------------------------------------------------------
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated;
+
+-- -----------------------------------------------------------------------------
 -- 1. PROFILES & ADMIN AUTHORIZATION
 -- -----------------------------------------------------------------------------
 create table if not exists public.profiles (
@@ -18,29 +25,35 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- Helper: checks if the current authenticated user is an admin.
+-- Helper in private schema: checks if the current authenticated user is an admin.
+-- Placed outside `public` so it is NEVER exposed as a PostgREST RPC endpoint.
 -- SECURITY DEFINER prevents RLS recursion on public.profiles.
-create or replace function public.is_admin()
+create or replace function private.is_admin()
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
-  select exists (
-    select 1
-    from public.profiles
-    where id = auth.uid()
-      and is_admin = true
-  );
+  select
+    (select auth.uid()) is not null
+    and exists (
+      select 1
+      from public.profiles
+      where id = (select auth.uid())
+        and is_admin = true
+    );
 $$;
 
+revoke all on function private.is_admin() from public;
+grant execute on function private.is_admin() to authenticated;
+
 -- Auto-create profile row on new auth.users signup (ALWAYS is_admin = false).
-create or replace function public.handle_new_user()
+create or replace function private.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   insert into public.profiles (id, email, full_name, is_admin)
@@ -55,15 +68,18 @@ begin
 end;
 $$;
 
+revoke all on function private.handle_new_user() from public;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
-  for each row execute function public.handle_new_user();
+  for each row execute function private.handle_new_user();
 
 -- Generic updated_at trigger
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -400,41 +416,81 @@ alter table public.contact_messages enable row level security;
 alter table public.site_snapshots enable row level security;
 alter table public.activity_logs enable row level security;
 
--- PROFILES: users can view their own profile; only admins can view all. Nobody can self-promote via client.
+-- Explicit least-privilege Data API grants (works even when auto-expose is off)
+revoke all on all tables in schema public from anon, authenticated;
+grant select on public.site_snapshots to anon, authenticated;
+grant insert on public.contact_messages to anon, authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on
+  public.site_settings,
+  public.sections,
+  public.skills,
+  public.projects,
+  public.project_images,
+  public.services,
+  public.experiences,
+  public.testimonials,
+  public.social_links,
+  public.media,
+  public.contact_messages,
+  public.site_snapshots,
+  public.activity_logs
+to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+-- PROFILES: users can view their own profile; admins can view all. Nobody can self-promote.
 drop policy if exists "profiles_select_own_or_admin" on public.profiles;
 create policy "profiles_select_own_or_admin" on public.profiles
-  for select using (id = auth.uid() or public.is_admin());
+  for select to authenticated
+  using (id = (select auth.uid()) or (select private.is_admin()));
 
 drop policy if exists "profiles_update_own_non_admin_fields" on public.profiles;
 create policy "profiles_update_own_non_admin_fields" on public.profiles
-  for update using (id = auth.uid())
-  with check (id = auth.uid() and is_admin = (select is_admin from public.profiles where id = auth.uid()));
+  for update to authenticated
+  using (id = (select auth.uid()))
+  with check (
+    id = (select auth.uid())
+    and is_admin = (select p.is_admin from public.profiles p where p.id = (select auth.uid()))
+  );
 
 -- SITE SNAPSHOTS: public can ONLY read the currently active published snapshot.
 drop policy if exists "snapshots_public_read_active" on public.site_snapshots;
 create policy "snapshots_public_read_active" on public.site_snapshots
-  for select using (is_active = true or public.is_admin());
+  for select to anon, authenticated
+  using (is_active = true);
 
 drop policy if exists "snapshots_admin_all" on public.site_snapshots;
 create policy "snapshots_admin_all" on public.site_snapshots
-  for all using (public.is_admin()) with check (public.is_admin());
+  for all to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 -- CONTACT MESSAGES: anyone can submit (insert); ONLY admin can read/update/delete.
 drop policy if exists "contact_messages_public_insert" on public.contact_messages;
 create policy "contact_messages_public_insert" on public.contact_messages
-  for insert with check (true);
+  for insert to anon, authenticated
+  with check (
+    status = 'unread'
+    and char_length(sender_name) between 2 and 120
+    and char_length(sender_email) between 5 and 180
+    and char_length(message) between 10 and 5000
+  );
 
 drop policy if exists "contact_messages_admin_manage" on public.contact_messages;
 create policy "contact_messages_admin_manage" on public.contact_messages
-  for select using (public.is_admin());
+  for select to authenticated
+  using ((select private.is_admin()));
 
 drop policy if exists "contact_messages_admin_update" on public.contact_messages;
 create policy "contact_messages_admin_update" on public.contact_messages
-  for update using (public.is_admin()) with check (public.is_admin());
+  for update to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 drop policy if exists "contact_messages_admin_delete" on public.contact_messages;
 create policy "contact_messages_admin_delete" on public.contact_messages
-  for delete using (public.is_admin());
+  for delete to authenticated
+  using ((select private.is_admin()));
 
 -- ALL WORKING DRAFT CMS TABLES: admin-only full access.
 -- Public site reads from site_snapshots (is_active = true), never draft tables!
@@ -457,7 +513,7 @@ begin
   ] loop
     execute format('drop policy if exists "%s_admin_all" on public.%I', tbl, tbl);
     execute format(
-      'create policy "%s_admin_all" on public.%I for all using (public.is_admin()) with check (public.is_admin())',
+      'create policy "%s_admin_all" on public.%I for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()))',
       tbl, tbl
     );
   end loop;
@@ -495,20 +551,25 @@ on conflict (id) do update set
 -- Public read for media and CV documents
 drop policy if exists "portfolio_media_public_read" on storage.objects;
 create policy "portfolio_media_public_read" on storage.objects
-  for select using (bucket_id in ('portfolio-media', 'portfolio-documents'));
+  for select to anon, authenticated
+  using (bucket_id in ('portfolio-media', 'portfolio-documents'));
 
--- Admin-only upload / update / delete
+-- Admin-only upload / update / delete (upsert requires INSERT + SELECT + UPDATE)
 drop policy if exists "portfolio_media_admin_insert" on storage.objects;
 create policy "portfolio_media_admin_insert" on storage.objects
-  for insert with check (bucket_id in ('portfolio-media', 'portfolio-documents') and public.is_admin());
+  for insert to authenticated
+  with check (bucket_id in ('portfolio-media', 'portfolio-documents') and (select private.is_admin()));
 
 drop policy if exists "portfolio_media_admin_update" on storage.objects;
 create policy "portfolio_media_admin_update" on storage.objects
-  for update using (bucket_id in ('portfolio-media', 'portfolio-documents') and public.is_admin());
+  for update to authenticated
+  using (bucket_id in ('portfolio-media', 'portfolio-documents') and (select private.is_admin()))
+  with check (bucket_id in ('portfolio-media', 'portfolio-documents') and (select private.is_admin()));
 
 drop policy if exists "portfolio_media_admin_delete" on storage.objects;
 create policy "portfolio_media_admin_delete" on storage.objects
-  for delete using (bucket_id in ('portfolio-media', 'portfolio-documents') and public.is_admin());
+  for delete to authenticated
+  using (bucket_id in ('portfolio-media', 'portfolio-documents') and (select private.is_admin()));
 
 -- =============================================================================
 -- SECURITY NOTE: Promoting your first admin user

@@ -85,8 +85,24 @@ cp .env.example .env.local
 
 ### 4. Create Database Schema, RLS Policies & Storage Buckets
 Open the **Supabase SQL Editor** and run:
-1. [`supabase/schema.sql`](supabase/schema.sql) — creates all tables, triggers, `public.is_admin()`, strict RLS policies, and the `portfolio-media` / `portfolio-documents` storage buckets.
+1. [`supabase/schema.sql`](supabase/schema.sql) — creates all tables, the non-exposed `private` schema with `private.is_admin()` and `private.handle_new_user()`, explicit least-privilege `GRANT`s, strict `TO`-scoped RLS policies, and the `portfolio-media` / `portfolio-documents` storage buckets.
 2. [`supabase/seed.sql`](supabase/seed.sql) — seeds initial editable content and builds the first active published snapshot.
+
+### 4b. Configure Supabase Auth URLs & SSR Password Reset Template
+In your **Supabase Dashboard → Authentication**:
+1. **URL Configuration**:
+   - **Site URL**: `http://localhost:3000` (replace with your production domain when deployed)
+   - **Redirect URLs** (add both local and production):
+     - `http://localhost:3000/auth/callback`
+     - `http://localhost:3000/auth/confirm`
+     - `http://localhost:3000/admin/reset-password`
+2. **Email Templates → Reset Password** (required for Next.js SSR PKCE recovery):
+   ```html
+   <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/admin/reset-password">
+     Reset password
+   </a>
+   ```
+3. **Recommended**: Enable **Asymmetric JWT Signing Keys** (default on new projects) so `supabase.auth.getClaims()` in middleware verifies sessions locally with zero Auth round-trips. After setup, run **Database → Advisors** (Security & Performance) in the Supabase Dashboard.
 
 ### 5. Create Your Initial Admin Account (Secure Bootstrap)
 No default admin password is shipped anywhere in this codebase. Create your private administrator account using:

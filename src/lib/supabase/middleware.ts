@@ -4,6 +4,12 @@ import { getSupabasePublicEnv, isSupabaseConfigured } from "./env";
 
 const PUBLIC_ADMIN_PATHS = ["/admin/login", "/admin/reset-password"];
 
+function copyCookies(source: NextResponse, target: NextResponse) {
+  source.cookies.getAll().forEach((cookie) => {
+    target.cookies.set(cookie);
+  });
+}
+
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isAdminPage = pathname.startsWith("/admin");
@@ -16,7 +22,7 @@ export async function updateSession(request: NextRequest) {
     if (isAdminPage && !isPublicAdminPage) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/admin/login";
-      loginUrl.searchParams.set("setup", "required");
+      loginUrl.search = "?setup=required";
       return NextResponse.redirect(loginUrl);
     }
     return response;
@@ -39,17 +45,20 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Per Supabase SSR guidance: NEVER trust getSession() on the server.
+  // Use getClaims() in middleware for fast JWT verification (falls back to server
+  // lookup on symmetric projects). Protected pages & API routes still call
+  // getUser() + DB profiles.is_admin check for strict server-side authorization.
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const isAuthenticated = !claimsError && !!claimsData?.claims?.sub;
 
-  if (isAdminPage && !isPublicAdminPage) {
-    if (!user) {
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/admin/login";
-      loginUrl.searchParams.set("next", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
+  if (isAdminPage && !isPublicAdminPage && !isAuthenticated) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/admin/login";
+    loginUrl.search = `?next=${encodeURIComponent(pathname)}`;
+    const redirectResponse = NextResponse.redirect(loginUrl);
+    copyCookies(response, redirectResponse);
+    return redirectResponse;
   }
 
   return response;

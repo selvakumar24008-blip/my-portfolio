@@ -244,8 +244,13 @@ export function AdminDashboardClient({
   }
 
   async function handleLogout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {
+      // Continue with server-side signout regardless
+    }
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
     toast.success("Signed out.");
     router.push("/admin/login");
     router.refresh();
