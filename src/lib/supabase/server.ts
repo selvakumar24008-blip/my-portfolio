@@ -45,7 +45,10 @@ export function createPublicSupabaseClient() {
  */
 export function createServiceRoleClient() {
   const { url } = getSupabasePublicEnv();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "";
+  const serviceRoleKey =
+    process.env.SUPABASE_SECRET_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    "";
   if (!isSupabaseConfigured() || !serviceRoleKey || serviceRoleKey.includes("YOUR_")) {
     return null;
   }
