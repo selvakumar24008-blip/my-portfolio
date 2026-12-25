@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import { Inter, Space_Grotesk, Sora } from "next/font/google";
+import { Toaster } from "sonner";
+import { getPublishedPortfolio } from "@/lib/data";
+import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
+
+const sora = Sora({
+  subsets: ["latin"],
+  variable: "--font-sora",
+  display: "swap",
+});
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { data } = await getPublishedPortfolio();
+  const seo = data.settings.seo_data;
+  const favicon = data.settings.favicon_url;
+
+  return {
+    title: seo.title || `${data.settings.brand_name} — Portfolio`,
+    description: seo.description || data.settings.brand_tagline,
+    keywords: seo.keywords || undefined,
+    icons: favicon ? { icon: favicon } : undefined,
+    openGraph: {
+      title: seo.title || data.settings.brand_name,
+      description: seo.description || data.settings.brand_tagline,
+      images: seo.og_image_url ? [seo.og_image_url] : undefined,
+      type: "website",
+    },
+  };
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${inter.variable} ${spaceGrotesk.variable} ${sora.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="font-portfolio-inter bg-[#080808] text-white antialiased">
+        {children}
+        <Toaster
+          position="bottom-right"
+          theme="dark"
+          richColors
+          toastOptions={{
+            style: {
+              background: "#141418",
+              border: "1px solid #292929",
+              color: "#fff",
+            },
+          }}
+        />
+      </body>
+    </html>
+  );
+}
